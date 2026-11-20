@@ -117,6 +117,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         fetchProfile(currentSession.user.id, currentSession.user);
       }
       setLoading(false);
+    }).catch(() => {
+      // If Supabase is unreachable (e.g. deleted project, no internet), clear loading so demo mode works
+      if (mounted) setLoading(false);
     });
 
     // 2. Subscribe to auth changes (sign in, sign out, token refresh)
