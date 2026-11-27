@@ -490,7 +490,7 @@ export const WellnessProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       const { data: dbEntry, error } = await insertUserMoodCheckin(user.id, entryData);
       if (error) {
         showToast(`Save failed: ${error}`);
-        return null;
+        throw new Error(error);
       }
       if (dbEntry) {
         setMoodEntries((prev) => [dbEntry, ...prev.filter((e) => !e.isSample)]);
