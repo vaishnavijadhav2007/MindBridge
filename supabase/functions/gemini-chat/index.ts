@@ -1,5 +1,4 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -54,10 +53,13 @@ async function handleRequest(req: Request): Promise<Response> {
     const supabaseUrl = Deno.env.get('SUPABASE_URL') || '';
     const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') || '';
 
-    const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
-    const { data: { user }, error: userError } = await supabase.auth.getUser(token);
-    if (userError || !user) {
+    const authRes = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        apikey: supabaseAnonKey,
+      },
+    });
+    if (!authRes.ok) {
       return new Response(
         JSON.stringify({ error: 'Unauthorized: Invalid or expired session token. Please log in.' }),
         { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -82,6 +84,7 @@ async function handleRequest(req: Request): Promise<Response> {
 
     let promptContents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
     let systemInstructionText = SYSTEM_PROMPT;
+    let message = '';
 
     if (action === 'wellness-analysis') {
       systemInstructionText = `You are MindBridge Clinical Wellness AI, a warm, validating, evidence-based mental wellness companion.
@@ -114,7 +117,7 @@ Provide an empathetic, encouraging 2-3 paragraph wellness synthesis with insight
         }
       ];
     } else {
-      const message = body.message?.trim();
+      message = body.message?.trim() || '';
       const history = Array.isArray(body.history) ? body.history : [];
 
       if (!message) {
@@ -254,6 +257,4 @@ Provide an empathetic, encouraging 2-3 paragraph wellness synthesis with insight
   }
 }
 
-// Support both Deno.serve and export default fetch
 Deno.serve(handleRequest);
-export default { fetch: handleRequest };
