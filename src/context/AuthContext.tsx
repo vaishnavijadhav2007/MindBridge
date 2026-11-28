@@ -16,6 +16,7 @@ interface AuthContextType {
   loading: boolean;
   isConfigured: boolean;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
+  signInWithGoogle: () => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, displayName?: string) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
   resetPassword: (email: string) => Promise<{ error: string | null }>;
@@ -73,8 +74,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Profile does not exist yet; create it safely
         const newProfile: Partial<DbProfile> = {
           id: userId,
-          display_name: currentUser?.user_metadata?.name || currentUser?.email?.split('@')[0] || 'Friend',
-          avatar_url: currentUser?.user_metadata?.avatar_url || null,
+          display_name: currentUser?.user_metadata?.full_name || currentUser?.user_metadata?.name || currentUser?.email?.split('@')[0] || 'Friend',
+          avatar_url: currentUser?.user_metadata?.avatar_url || currentUser?.user_metadata?.picture || null,
           preferred_language: 'English',
           streak_days: 1,
           daily_goal: 'Mindful 10 mins daily',
@@ -154,6 +155,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const { error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
+      });
+
+      if (error) {
+        return { error: formatAuthError(error) };
+      }
+      return { error: null };
+    } catch (err: any) {
+      return { error: formatAuthError(err) };
+    }
+  };
+
+  const signInWithGoogle = async (): Promise<{ error: string | null }> => {
+    if (!isSupabaseConfigured) {
+      return {
+        error: 'Supabase is not configured yet. Please configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your .env file.',
+      };
+    }
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/login`,
+        },
       });
 
       if (error) {
@@ -301,6 +326,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loading,
         isConfigured: isSupabaseConfigured,
         signIn,
+        signInWithGoogle,
         signUp,
         signOut,
         resetPassword,
